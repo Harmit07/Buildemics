@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  ADMIN
+}
+
+model User {
+  id           String          @id @default(cuid())
+  email        String          @unique
+  passwordHash String?
+  name         String
+  role         UserRole        @default(STUDENT)
+  googleId     String?         @unique
+  profile      StudentProfile?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+}
+
+model StudentProfile {
+  id                     String    @id @default(cuid())
+  userId                 String    @unique
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug                   String    @unique
+  fullName               String
+  school                 String    @default("")
+  grade                  String    @default("")
+  location               String    @default("")
+  headline               String    @default("")
+  bio                    String    @default("")
+  skills                 String[]  @default([])
+  subjects               String[]  @default([])
+  researchProjects       Json      @default("[]")
+  links                  Json      @default("[]")
+  rawResumeText          String?
+  rawProjectsInput       String?
+  aiModelUsed            String?
+
+  // Explicit student opt-in consent & publication state
+  consentGiven           Boolean   @default(false)
+  consentUpdatedAt       DateTime?
+  isPublished            Boolean   @default(false)
+
+  // Admin-managed featured researcher status
+  isBuildemicsResearcher Boolean   @default(false)
+  researcherCohort       String?
+
+  // Per-field privacy controls
+  hideSchool             Boolean   @default(false)
+  hideGrade              Boolean   @default(false)
+  hideEmail              Boolean   @default(true)
+  hideLinks              Boolean   @default(false)
+
+  // Semantic search index
+  embedding              Float[]   @default([])
+  searchText             String    @default("")
+
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([consentGiven, isPublished, isBuildemicsResearcher])
+}

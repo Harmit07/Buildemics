@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@theme {
+  --color-spark: #5c1fd0;
+  --color-deep: #2f1aa3;
+  --color-lilac: #ba8cee;
+  --color-ink: #252829;
+  --color-chalk: #f1f5f6;
+  --color-lavender: #f4f2ff;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #f1f5f6;
+  color: #252829;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Accessible skip link */
+.skip-link {
+  position: absolute;
+  inset-block-start: -100%;
+  inset-inline-start: 1rem;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  background-color: #2f1aa3;
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  inset-block-start: 1rem;
+  outline: 3px solid #ba8cee;
+  outline-offset: 2px;
+}
+
+/* Visually hidden utility keeping content in accessibility tree */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Consistent high-contrast focus ring */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #5c1fd0;
+  outline-offset: 2px;
+}
+
+/* Accessible form controls & post-interaction validation */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea,
+select {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  min-height: 44px;
+}
+
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select):user-invalid {
+  border-color: #c62828;
+  background-color: #fff5f5;
+}
+
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select):user-valid {
+  border-color: #1b7f46;
+}
+
+/* Accessible switch toggle working across all browsers */
+.bm-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  inline-size: 3rem;
+  block-size: 1.75rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background-color: #cbd5e1;
+  border: 2px solid #94a3b8;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.bm-switch::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 150ms ease;
+}
+
+.bm-switch:checked {
+  background-color: #5c1fd0;
+  border-color: #5c1fd0;
+}
+
+.bm-switch:checked::before {
+  transform: translateX(1.25rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-switch,
+  .bm-switch::before {
+    transition: none;
+  }
+}
