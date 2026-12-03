@@ -19,7 +19,6 @@ export function SiteHeader({ user }: SiteHeaderProps) {
   const navItems = [
     { href: "/", label: "Directory" },
     { href: "/profile", label: user ? "My Profile" : "Create Profile" },
-    { href: "/for-ai", label: "For AI" },
     ...(user?.role === "ADMIN" ? [{ href: "/admin", label: "Admin" }] : []),
   ];
 
