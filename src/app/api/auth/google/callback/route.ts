@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { getSiteUrl, isGoogleOAuthConfigured, setSessionCookie } from "@/lib/auth";
+import {
+  getRequestOrigin,
+  isGoogleOAuthConfigured,
+  setSessionCookie,
+} from "@/lib/auth";
 import { ensureUniqueSlug } from "@/lib/slug";
 
 interface GoogleTokenResponse {
@@ -15,7 +19,7 @@ interface GoogleUserInfo {
 }
 
 export async function GET(request: Request) {
-  const siteUrl = getSiteUrl();
+  const siteUrl = getRequestOrigin(request);
   if (!isGoogleOAuthConfigured()) {
     return NextResponse.redirect(new URL("/login?error=google_not_configured", siteUrl));
   }

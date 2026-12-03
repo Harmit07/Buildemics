@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { getSiteUrl, isGoogleOAuthConfigured } from "@/lib/auth";
+import { getRequestOrigin, isGoogleOAuthConfigured } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const origin = getRequestOrigin(request);
   if (!isGoogleOAuthConfigured()) {
     return NextResponse.redirect(
-      new URL("/login?error=google_not_configured", getSiteUrl())
+      new URL("/login?error=google_not_configured", origin)
     );
   }
 
@@ -20,7 +21,7 @@ export async function GET() {
     maxAge: 60 * 10,
   });
 
-  const redirectUri = `${getSiteUrl()}/api/auth/google/callback`;
+  const redirectUri = `${origin}/api/auth/google/callback`;
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!,
     redirect_uri: redirectUri,
