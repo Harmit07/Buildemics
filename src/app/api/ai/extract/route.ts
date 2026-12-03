@@ -50,10 +50,12 @@ export async function POST(request: Request) {
       .join("\n\n");
 
     if (!resumeText.trim() && !combinedProjectsText.trim()) {
+      const uploadedResume = resumeFile instanceof File && resumeFile.size > 0;
       return NextResponse.json(
         {
-          error:
-            "Please upload a PDF resume or add project descriptions, links, or files for AI to build your card.",
+          error: uploadedResume
+            ? "No selectable text was found in this PDF (it may be an image-only scan). Please upload a text-selectable PDF or paste your details in the notes box."
+            : "Please upload a PDF resume or add project descriptions, links, or files for AI to build your card.",
         },
         { status: 400 }
       );

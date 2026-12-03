@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StudentProfile, User } from "@prisma/client";
 import { sanitizePublicProfile, buildSearchText } from "../privacy";
-import { heuristicExtractProfile } from "../ai";
+import { cleanAndValidate, heuristicExtractProfile } from "../ai";
 import { rankPublicProfiles } from "../search";
 import { studentToJsonLd, studentToMarkdown } from "../llm-format";
 
@@ -109,6 +109,38 @@ describe("Messy resume heuristic extraction", () => {
     );
     expect(extracted.links[0]?.url).toBe("https://github.com/rohan-ml");
     expect(extracted.researchProjects.length).toBeGreaterThan(0);
+    expect(extracted.skills).not.toContain("R");
+  });
+
+  it("normalizes LLM JSON with null fields and un-prefixed URLs without falling back", () => {
+    const messyLlmJson = {
+      fullName: "Harmit Jetani",
+      school: null,
+      grade: null,
+      location: "Bengaluru, India",
+      headline: "Full-stack student builder working on AI tools",
+      bio: "Building full-stack web apps with React, Next.js, and PostgreSQL.",
+      skills: ["TypeScript", "Next.js", "PostgreSQL"],
+      subjects: ["Data Science & AI"],
+      researchProjects: [
+        {
+          title: "Buildemics Directory",
+          summary: "Built an LLM-indexable student directory.",
+          subject: "Data Science & AI",
+          role: "Creator",
+          mentorshipProgram: null,
+          outcomes: null,
+          url: "github.com/Harmit07/Buildemics",
+        },
+      ],
+      links: [{ label: "GitHub", url: "github.com/Harmit07" }],
+    };
+
+    const cleaned = cleanAndValidate(messyLlmJson, "", "Fallback");
+    expect(cleaned.headline).toBe("Full-stack student builder working on AI tools");
+    expect(cleaned.school).toBe("");
+    expect(cleaned.researchProjects[0]?.url).toBe("https://github.com/Harmit07/Buildemics");
+    expect(cleaned.links[0]?.url).toBe("https://github.com/Harmit07");
   });
 });
 

@@ -26,12 +26,17 @@ export function SiteHeader({ user }: SiteHeaderProps) {
   async function handleLogout() {
     setSigningOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        keepalive: true,
+      });
+    } catch {
+      // Ignore transient network errors if dev server restarted or navigation aborted
+    } finally {
       setMobileOpen(false);
+      setSigningOut(false);
       router.push("/");
       router.refresh();
-    } finally {
-      setSigningOut(false);
     }
   }
 

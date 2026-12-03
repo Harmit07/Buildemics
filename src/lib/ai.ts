@@ -35,8 +35,8 @@ Read the student's uploaded resume text (which may be messy, have broken line wr
 Extract and synthesize a clean, accurate, structured student profile in JSON with these exact keys:
 {
   "fullName": string,
-  "school": string,
-  "grade": string (normalize to e.g. "Grade 9", "Grade 10", "Grade 11", "Grade 12", or "" if unknown),
+  "school": string (school, high school, academy, or university/college name if stated, else ""),
+  "grade": string (normalize high school grades to "Grade 9", "Grade 10", "Grade 11", "Grade 12"; if college/university or other, use degree/year e.g. "B.Tech CS" or ""; empty string if unknown),
   "location": string (city/country if stated, else ""),
   "headline": string (one crisp academic & builder headline, max 120 chars),
   "bio": string (2-3 sentence third-person or first-person academic summary grounded strictly in the uploads),
@@ -59,6 +59,7 @@ Extract and synthesize a clean, accurate, structured student profile in JSON wit
 }
 
 Rules:
+- Never return null for any field — always use "" for missing strings and [] for missing arrays.
 - Never fabricate schools, grades, awards, metrics, or URLs that are not supported by the input.
 - Deduplicate overlapping projects mentioned in both the resume and the project notes.
 - Clean up messy PDF text (broken words, bullet symbols, ALL CAPS headings).
@@ -180,11 +181,13 @@ export function heuristicExtractProfile(
     return { label, url };
   });
 
-  // Skills
-  const lowerAll = combinedText.toLowerCase();
-  const skills = KNOWN_SKILLS.filter((skill) =>
-    lowerAll.includes(skill.toLowerCase())
-  ).slice(0, 12);
+  // Skills (word-boundary match so "R" or "Java" don't false-match inside words)
+  const skills = KNOWN_SKILLS.filter((skill) => {
+    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|[^a-z0-9+])${escaped}(?:$|[^a-z0-9+])`, "i").test(
+      combinedText
+    );
+  }).slice(0, 12);
 
   // Subjects
   const subjects = SUBJECT_RULES.filter((r) => r.keywords.test(combinedText))
@@ -256,21 +259,89 @@ export function heuristicExtractProfile(
   };
 }
 
-function cleanAndValidate(
+function asStr(value: unknown, maxLen: number): string {
+  if (typeof value !== "string") return "";
+  return value.trim().slice(0, maxLen);
+}
+
+function normalizeUrl(value: unknown): string {
+  const raw = asStr(value, 300);
+  if (!raw) return "";
+  const candidate = /^https?:\/\//i.test(raw)
+    ? raw
+    : /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(raw)
+    ? `https://${raw}`
+    : "";
+  if (!candidate) return "";
+  try {
+    return new URL(candidate).toString();
+  } catch {
+    return "";
+  }
+}
+
+export function cleanAndValidate(
   rawJson: unknown,
   fallbackText: string,
   fallbackName: string
 ): ExtractedProfilePayload {
-  const parsed = extractedProfileSchema.safeParse(rawJson);
-  if (parsed.success) {
-    const data = parsed.data;
-    return {
-      ...data,
-      fullName: data.fullName || fallbackName || "Student Researcher",
-      skills: Array.from(new Set(data.skills)),
-      subjects: Array.from(new Set(data.subjects)),
-    };
+  if (!rawJson || typeof rawJson !== "object" || Array.isArray(rawJson)) {
+    return heuristicExtractProfile(fallbackText, fallbackName);
   }
+
+  const obj = rawJson as Record<string, unknown>;
+
+  const rawSkills = Array.isArray(obj.skills)
+    ? obj.skills.map((s) => asStr(s, 50)).filter(Boolean)
+    : [];
+  const rawSubjects = Array.isArray(obj.subjects)
+    ? obj.subjects.map((s) => asStr(s, 60)).filter(Boolean)
+    : [];
+
+  const rawProjects = Array.isArray(obj.researchProjects)
+    ? obj.researchProjects
+        .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === "object"))
+        .map((p) => ({
+          title: asStr(p.title, 160),
+          summary: asStr(p.summary, 800),
+          subject: asStr(p.subject, 80) || "Interdisciplinary Research",
+          role: asStr(p.role, 100) || "Student Researcher",
+          mentorshipProgram: asStr(p.mentorshipProgram, 120),
+          outcomes: asStr(p.outcomes, 240),
+          url: normalizeUrl(p.url),
+        }))
+        .filter((p) => p.title && p.summary)
+    : [];
+
+  const rawLinks = Array.isArray(obj.links)
+    ? obj.links
+        .filter((l): l is Record<string, unknown> => Boolean(l && typeof l === "object"))
+        .map((l) => ({
+          label: asStr(l.label, 60) || "Link",
+          url: normalizeUrl(l.url),
+        }))
+        .filter((l) => Boolean(l.url))
+    : [];
+
+  const normalized = {
+    fullName: asStr(obj.fullName, 100) || fallbackName || "Student Researcher",
+    school: asStr(obj.school, 140),
+    grade: asStr(obj.grade, 40),
+    location: asStr(obj.location, 100),
+    headline: asStr(obj.headline, 180),
+    bio: asStr(obj.bio, 700),
+    skills: Array.from(new Set(rawSkills)).slice(0, 20),
+    subjects: Array.from(new Set(rawSubjects)).slice(0, 8),
+    researchProjects: rawProjects.slice(0, 10),
+    links: rawLinks.slice(0, 10),
+  };
+
+  const parsed = extractedProfileSchema.safeParse(normalized);
+  if (parsed.success) {
+    return parsed.data;
+  }
+
+  console.warn("Normalized profile still failed Zod validation:", parsed.error.issues);
   return heuristicExtractProfile(fallbackText, fallbackName);
 }
 
